@@ -6,7 +6,8 @@ Este repositorio contiene la documentación de hardware, esquemáticos, lista de
 * **Gabriel Fernando Aroca Albán** - garoca@unicauca.edu.co
 * **Melissa Andrea Ordoñez Mora** - manordonez@unicauca.edu.co
   
-## Miembros con aporte nulo al código final. 
+## Miembros con aporte nulo al código final que aunque se le dijo que colaborara no quiso hacerlo y hasta en la construcción de la maqueta fue un compañero ineficiente, despreocupado, con intención mínima de ayudar. (revisar commits para pruebas) 
+
 * **Pablo Andrés Collazos Tobar** - pcollazost@unicauca.edu.co
 
 ## Estructura del Repositorio
