@@ -34,9 +34,9 @@ static const char *TAG = "COFFEE_ROASTER";
 /** @name Configuración Wi-Fi y MQTT (Mosquitto en Raspberry Pi)
  *  @{
  */
-#define WIFI_SSID "TP-LINK_DDAE"
-#define WIFI_PASS "24890717"
-#define MQTT_BROKER_URI "mqtt://192.168.128.71:1883"
+#define WIFI_SSID "wifi"
+#define WIFI_PASS "xxxxxx"
+#define MQTT_BROKER_URI "mqtt://192.xxx.128.xx:1883"
 #define MQTT_TOPIC_TELEMETRY "sensores/esp32/max6675"
 #define MQTT_JSON_BUFFER_SIZE 256
 #define MQTT_PUB_ACK_TIMEOUT_MS 2000
