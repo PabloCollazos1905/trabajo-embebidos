@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor Local - Tostadora IoT</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; --accent:#38bdf8; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 1.3rem; }
+    .sub { color: var(--muted); font-size: 0.88rem; }
+    .pill { padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; }
+    .pill-ok { background: rgba(34,197,94,0.18); color: var(--ok); }
+    .pill-err { background: rgba(239,68,68,0.2); color: var(--err); }
+    .pill-warn { background: rgba(245,158,11,0.2); color: var(--warn); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .card { background: var(--card); border-radius: 10px; padding: 12px 14px; }
+    .label { color: var(--muted); font-size: 0.8rem; margin-bottom: 4px; }
+    .val { font-size: 1.45rem; font-weight: 700; }
+    .small { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    canvas { width: 100%; height: 260px; background: #0b1220; border-radius: 8px; display: block; }
+    .table-wrap { overflow-x: auto; max-height: 420px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left; white-space: nowrap; }
+    th { position: sticky; top: 0; background: #1e293b; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Tostadora de Café — Monitor Local</h1>
+      <div class="sub">Polling cada 2 s | <span id="ultima-act">Última actualización: --:--:--</span></div>
+    </div>
+    <span id="estado-red" class="pill pill-ok">Conectado</span>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Temperatura Actual</div>
+      <div class="val" id="temp-val">-- °C</div>
+      <div class="small" id="obj-val">Objetivo: -- °C</div>
+    </div>
+    <div class="card">
+      <div class="label">Estado FSM</div>
+      <div class="val" id="fsm-val">--</div>
+      <div class="small" id="act-val">SSR: -- | Fan: -- | Motor: --</div>
+    </div>
+    <div class="card">
+      <div class="label">Enviados a ThingSpeak</div>
+      <div class="val" id="enviados-val" style="color: var(--ok);">0</div>
+      <div class="small" id="total-val">Total SQLite: 0</div>
+    </div>
+    <div class="card">
+      <div class="label">Pendientes ThingSpeak</div>
+      <div class="val" id="pendientes-val">0</div>
+      <div class="small" id="nube-resumen">Esperando datos...</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 16px;">
+    <div class="label" style="margin-bottom: 8px;">Curva de Temperatura (°C) vs Objetivo</div>
+    <canvas id="grafica" width="900" height="260"></canvas>
+  </div>
+
+  <div class="card">
+    <div class="label" style="margin-bottom: 8px;">Últimos 50 registros (SQLite local)</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Fecha y Hora (RTC)</th>
+            <th>Temp (°C)</th>
+            <th>Obj (°C)</th>
+            <th>SSR</th>
+            <th>Estado</th>
+            <th>Diagnóstico</th>
+            <th>ThingSpeak</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const ESTADOS_FSM = { 0: "IDLE", 1: "TUESTE", 2: "EMERGENCIA" };
+    let ultimoId = 0;
+    let registros = [];
+
+    function formatearFecha(iso) {
+      if (!iso) return "--";
+      return iso.replace("T", " ").replace(/([+-]\d{2}:\d{2}|Z)$/, "");
+    }
+
+    function formatearHoraCorta(iso) {
+      if (!iso) return "";
+      const partes = iso.split("T");
+      if (partes.length < 2) return iso;
+      return partes[1].slice(0, 8);
+    }
+
+    function dibujarGrafica() {
+      const canvas = document.getElementById("grafica");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const puntos = registros.slice(-120);
+      if (puntos.length < 2) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "14px sans-serif";
+        ctx.fillText("Esperando muestras para graficar...", 20, h / 2);
+        return;
+      }
+
+      const temps = puntos.map(p => Number(p.temp_c || 0));
+      const objs = puntos.map(p => Number(p.target_c || 0));
+      const maxY = Math.max(50, ...temps, ...objs) + 10;
+      const minY = Math.min(0, ...temps);
+      const padL = 48, padR = 16, padT = 16, padB = 26;
+      const gw = w - padL - padR;
+      const gh = h - padT - padB;
+
+      const xPos = i => padL + (i / (puntos.length - 1)) * gw;
+      const yPos = v => padT + gh - ((v - minY) / (maxY - minY || 1)) * gh;
+
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px sans-serif";
+      for (let i = 0; i <= 4; i++) {
+        const val = minY + ((maxY - minY) * i) / 4;
+        const y = yPos(val);
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(val.toFixed(0) + "°", 6, y + 4);
+      }
+
+      ctx.save();
+      ctx.strokeStyle = "#f59e0b";
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      puntos.forEach((p, i) => {
+        const x = xPos(i), y = yPos(Number(p.target_c || 0));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      puntos.forEach((p, i) => {
+        const x = xPos(i), y = yPos(Number(p.temp_c || 0));
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function renderTabla() {
+      const tbody = document.getElementById("tabla-body");
+      const ultimos50 = registros.slice(-50).reverse();
+      tbody.innerHTML = ultimos50.map(r => {
+        const badge = r.enviado_ts
+          ? `<span class="pill pill-ok">Enviado (${formatearHoraCorta(r.enviado_ts)})</span>`
+          : `<span class="pill pill-warn">Pendiente</span>`;
+        return `
+          <tr>
+            <td>${r.id}</td>
+            <td>${formatearFecha(r.timestamp)}</td>
+            <td>${Number(r.temp_c).toFixed(2)}</td>
+            <td>${Number(r.target_c).toFixed(1)}</td>
+            <td>${r.heater ? "ON" : "OFF"}</td>
+            <td>${ESTADOS_FSM[r.state] ?? r.state}</td>
+            <td>${r.status || "OK"}</td>
+            <td>${badge}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function consultar() {
+      const pill = document.getElementById("estado-red");
+      try {
+        const res = await fetch(`/api/datos?desde_id=${ultimoId}&limite=200`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+
+        pill.textContent = "Conectado";
+        pill.className = "pill pill-ok";
+
+        if (Array.isArray(data.datos) && data.datos.length > 0) {
+          registros.push(...data.datos);
+          if (registros.length > 300) registros = registros.slice(-300);
+          ultimoId = data.ultimo_id;
+        }
+
+        if (data.estados_envio) {
+          registros.forEach(r => {
+            const key = String(r.id);
+            if (Object.prototype.hasOwnProperty.call(data.estados_envio, key)) {
+              r.enviado_ts = data.estados_envio[key];
+            }
+          });
+        }
+
+        const total = data.total_registros ?? 0;
+        const pendientes = data.pendientes_thingspeak ?? 0;
+        const enviados = data.enviados_thingspeak ?? Math.max(0, total - pendientes);
+
+        document.getElementById("total-val").textContent = `Total SQLite: ${total}`;
+        document.getElementById("enviados-val").textContent = enviados;
+        const pendEl = document.getElementById("pendientes-val");
+        pendEl.textContent = pendientes;
+        pendEl.style.color = pendientes > 0 ? "var(--warn)" : "var(--ok)";
+        document.getElementById("nube-resumen").textContent =
+          pendientes === 0 && total > 0 ? "Todo enviado a ThingSpeak" : `${pendientes} en cola local`;
+
+        if (registros.length > 0) {
+          const u = registros[registros.length - 1];
+          document.getElementById("temp-val").textContent = `${Number(u.temp_c).toFixed(2)} °C`;
+          document.getElementById("obj-val").textContent = `Objetivo: ${Number(u.target_c).toFixed(1)} °C`;
+          document.getElementById("fsm-val").textContent = ESTADOS_FSM[u.state] ?? u.state;
+          document.getElementById("act-val").textContent =
+            `SSR: ${u.heater ? "ON" : "OFF"} | Fan: ${u.fan ? "ON" : "OFF"} | Motor: ${u.motor ? "ON" : "OFF"}`;
+        }
+
+        renderTabla();
+        dibujarGrafica();
+
+        const ahora = new Date();
+        document.getElementById("ultima-act").textContent =
+          "Última actualización: " + ahora.toTimeString().slice(0, 8);
+      } catch (err) {
+        pill.textContent = "Sin conexión";
+        pill.className = "pill pill-err";
+      }
+    }
+
+    consultar();
+    setInterval(consultar, 2000);
+  </script>
+</body>
+</html>
