@@ -5,6 +5,8 @@ Este repositorio contiene la documentación de hardware, esquemáticos, lista de
 ## Autores
 * **Gabriel Fernando Aroca Albán** - garoca@unicauca.edu.co
 * **Melissa Andrea Ordoñez Mora** - manordonez@unicauca.edu.co
+* 
+## Miembros con aporte nulo al código final. 
 * **Pablo Andrés Collazos Tobar** - pcollazost@unicauca.edu.co
 
 ## Estructura del Repositorio
