@@ -41,11 +41,11 @@ static const char *TAG = "COFFEE_ROASTER";
  *  @{
  */
 /** @brief Nombre de la red Wi-Fi local. */
-#define WIFI_SSID "TP-LINK-TM"
+#define WIFI_SSID "TP-LINK-.."
 /** @brief Contraseña de la red Wi-Fi local. */
-#define WIFI_PASS "24890717"
+#define WIFI_PASS ".........."
 /** @brief URI del broker Mosquitto en la Raspberry Pi 3. */
-#define MQTT_BROKER_URI "mqtt://192.168.128.29:1883"
+#define MQTT_BROKER_URI "mqtt://192.---.....29:1883"
 /** @brief Tópico MQTT donde se publica la telemetría JSON. */
 #define MQTT_TOPIC_TELEMETRY "sensores/esp32/max6675"
 /** @brief Período de publicación MQTT en milisegundos. */
