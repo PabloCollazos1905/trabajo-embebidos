@@ -1,1 +1,24 @@
+# Credenciales y configuracion sensible
+.env
+**/.env
 
+# Base de datos SQLite, respaldos y logs
+*.db
+*.db-wal
+*.db-shm
+*.csv
+logs/
+**/logs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# ESP-IDF (compilacion y dependencias descargadas)
+build/
+**/build/
+managed_components/
+**/managed_components/
+dependencies.lock
+sdkconfig.old
