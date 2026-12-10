@@ -4,13 +4,13 @@ import paho.mqtt.client as mqtt
 import requests
 
 
-MQTT_BROKER = "192.162.128.29"
+MQTT_BROKER = "192.---.128.29"
 MQTT_PORT = 1883
 MQTT_TOPIC = "sensores/esp32/max6655"
 
 
 THINGSPEAK_URL = "https://api.thingspeak.com/update"
-WRITE_API_KEY = "metan la apykey aqui"
+WRITE_API_KEY = "meter la apykey aqui"
 INTERVALO_ENVIO_SEG = 16
 
 
